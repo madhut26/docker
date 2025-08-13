@@ -1,18 +1,19 @@
-name: Build and Push to ECR
+name: Build and Push Frontend & Backend to AWS ECR
 
 on:
   push:
     branches:
-      - main  # or your actual branch name
+      - main  # or your default branch name
 
 env:
-  AWS_REGION: us-east-1  # or your preferred region
-  
+  AWS_REGION: us-east-1  # change to your preferred region
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v3
 
       - name: Configure AWS credentials
@@ -22,31 +23,26 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # Create frontend repo if not exists
-      - name: Create ECR repo for frontend
+      # Create ECR repositories if not exist
+      - name: Create frontend and backend ECR repositories
         run: |
           aws ecr describe-repositories --repository-names frontend-repo || \
           aws ecr create-repository --repository-name frontend-repo
 
-      # Create backend repo if not exists
-      - name: Create ECR repo for backend
-        run: |
           aws ecr describe-repositories --repository-names backend-repo || \
           aws ecr create-repository --repository-name backend-repo
 
-      - name: Login to ECR
+      - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      # Build and push frontend image
-      - name: Build frontend Docker image
+      - name: Build and push frontend Docker image
         run: |
-          docker build -t frontend-repo:latest ./frontend
-          docker tag frontend-repo:latest ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/frontend-repo:latest
-          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/frontend-repo:latest
+          FRONTEND_IMAGE=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/frontend-repo:latest
+          docker build -t $FRONTEND_IMAGE -f docker/frontend/Dockerfile docker/frontend
+          docker push $FRONTEND_IMAGE
 
-      # Build and push backend image
-      - name: Build backend Docker image
+      - name: Build and push backend Docker image
         run: |
-          docker build -t backend-repo:latest ./backend
-          docker tag backend-repo:latest ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/backend-repo:latest
-          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/backend-repo:latest
+          BACKEND_IMAGE=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/backend-repo:latest
+          docker build -t $BACKEND_IMAGE -f docker/backend/Dockerfile docker/backend
+          docker push $BACKEND_IMAGE
